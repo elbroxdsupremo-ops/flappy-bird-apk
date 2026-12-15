@@ -1,0 +1,7 @@
+# Never publish the private key used to sign local APK builds.
+/build/flappybird.keystore
+
+# Local signing metadata and intermediate APKs.
+/build/flappybird.apk.idsig
+/build/flappybird-aligned.apk
+/build/flappybird-unsigned.apk

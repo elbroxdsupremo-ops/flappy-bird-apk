@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#70c5ce;font-family:Arial,sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let w,h,dpr,ground,state='ready',score=0,best=0,frame=0;
+let bird,pipes=[];
+
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);
+ w=innerWidth;h=innerHeight;
+ canvas.width=w*dpr;canvas.height=h*dpr;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ground=h-72;
+ if(!bird) bird={x:w*.28,y:h*.42,v:0,r:16};
+}
+addEventListener('resize',resize);resize();
+
+function flap(){
+ if(state==='ready'){state='playing';score=0;pipes=[];bird.y=h*.42;bird.v=-7;spawnPipe();}
+ else if(state==='playing')bird.v=-7;
+ else if(state==='over'){
+  best=Math.max(best,score);bird={x:w*.28,y:h*.42,v:0,r:16};pipes=[];score=0;state='ready';
+ }
+}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
+
+function spawnPipe(){
+ const gap=Math.max(155,h*.23), top=90+Math.random()*Math.max(30,ground-gap-170);
+ pipes.push({x:w+20,top,gap,w:68,passed:false});
+}
+function collide(p){
+ const x=pipes[0];
+ if(bird.x+bird.r>x.x&&bird.x-bird.r<x.x+x.w){
+  if(bird.y-bird.r<x.top||bird.y+bird.r>x.top+x.gap)return true;
+ }
+ return bird.y+bird.r>=ground||bird.y-bird.r<=0;
+}
+function update(){
+ frame++;
+ if(state==='playing'){
+  bird.v+=0.42;bird.y+=bird.v;
+  if(frame%95===0)spawnPipe();
+  for(const p of pipes)p.x-=3.1;
+  pipes=pipes.filter(p=>p.x+p.w>-20);
+  if(pipes.length){
+   const p=pipes[0];
+   if(!p.passed&&p.x+p.w<bird.x){p.passed=true;score++;}
+   if(collide(p)){state='over';best=Math.max(best,score);}
+  }
+ }
+}
+function pipeRect(p){
+ ctx.fillStyle='#73bf2e';ctx.fillRect(p.x,0,p.w,p.top);
+ ctx.fillRect(p.x, p.top+p.gap,p.w,ground-p.top-p.gap);
+ ctx.fillStyle='#9ee04b';
+ ctx.fillRect(p.x+5,0,p.w-10,p.top);
+ ctx.fillRect(p.x+5,p.top+p.gap,p.w-10,ground-p.top-p.gap);
+ ctx.fillStyle='#4e941f';
+ ctx.fillRect(p.x-5,p.top-28,p.w+10,28);
+ ctx.fillRect(p.x-5,p.top+p.gap,p.w+10,28);
+}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,ground);sky.addColorStop(0,'#70c5ce');sky.addColorStop(1,'#dff7dd');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='rgba(255,255,255,.75)';
+ for(let i=0;i<4;i++){let x=(i*210-frame*.15)%(w+220)-100;ctx.beginPath();ctx.arc(x,80+(i%2)*35,22,0,7);ctx.arc(x+23,75+(i%2)*35,29,0,7);ctx.arc(x+52,82+(i%2)*35,20,0,7);ctx.fill();}
+ for(const p of pipes)pipeRect(p);
+ ctx.fillStyle='#ded895';ctx.fillRect(0,ground,w,72);
+ ctx.fillStyle='#76b82a';ctx.fillRect(0,ground,w,12);
+ ctx.fillStyle='rgba(255,255,255,.4)';
+ ctx.fillRect(0,ground+12,w,5);
+ ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.max(-.5,Math.min(.7,bird.v*.05)));
+ ctx.fillStyle='#ffd63d';ctx.beginPath();ctx.ellipse(0,0,bird.r+5,bird.r,0,0,7);ctx.fill();
+ ctx.fillStyle='#f6b800';ctx.beginPath();ctx.ellipse(-10,5,13,8,0,0,7);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(7,-5,7,0,7);ctx.fill();
+ ctx.fillStyle='#222';ctx.beginPath();ctx.arc(9,-5,3,0,7);ctx.fill();
+ ctx.fillStyle='#ef7a32';ctx.fillRect(8,5,15,7);ctx.restore();
+ ctx.fillStyle='#fff';ctx.strokeStyle='#2d5d68';ctx.lineWidth=5;ctx.font='bold 42px Arial';ctx.textAlign='center';
+ ctx.strokeText(score,w/2,62);ctx.fillText(score,w/2,62);
+ if(state==='ready'){
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(w*.12,h*.24,w*.76,130);
+  ctx.fillStyle='#fff';ctx.font='bold 28px Arial';ctx.fillText('FLAPPY BIRD',w/2,h*.24+45);
+  ctx.font='bold 18px Arial';ctx.fillText('Toca para comenzar',w/2,h*.24+86);
+ }
+ if(state==='over'){
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(w*.12,h*.25,w*.76,190);
+  ctx.fillStyle='#fff';ctx.font='bold 30px Arial';ctx.fillText('FIN DEL JUEGO',w/2,h*.25+52);
+  ctx.font='22px Arial';ctx.fillText('Puntos: '+score+'  Mejor: '+best,w/2,h*.25+105);
+  ctx.fillStyle='#ffd63d';ctx.fillRect(w*.28,h*.25+125,w*.44,48);
+  ctx.fillStyle='#2d5d68';ctx.font='bold 18px Arial';ctx.fillText('JUGAR DE NUEVO',w/2,h*.25+157);
+ }
+}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
+</script>
+</body>
+</html>
